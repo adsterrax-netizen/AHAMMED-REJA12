@@ -1,64 +1,66 @@
-# GlidePilot
+# REJA AI — Windows voice desktop assistant
 
-A lightweight, open-source Windows desktop assistant experiment inspired by command-driven computer control. It is an independent project, not OpenAI Skydive and not affiliated with OpenAI.
+REJA AI is an independent open-source desktop assistant for Windows 10/11 x64, evolved from GlidePilot. It is not affiliated with OpenAI or Google, and is not a 1:1 reproduction of Skydive. The app implements a genuine command-and-observation loop with a local voice interface and validated Windows tools. This is an early **v0.2.0 preview**, not a finished production-grade system.
 
-## Quick start: portable Windows voice version
+## Beginner-friendly setup (Hinglish)
 
-Download the latest **GlidePilot.exe** from [Releases](../../releases). No Python installation is needed for the portable x64 build. Open it by double-clicking or run it from PowerShell. If Windows flags an unsigned program, investigate the warning before proceeding.
+1. GitHub [Releases](../../releases) se latest **REJA_AI.exe** download karo. Python install karne ki zaroorat nahi hai. Executable unsigned hai; agar Windows security warning aaye to investigate karo, blindly bypass mat karo. SHA256SUMS.txt se integrity check kar sakte ho.
+2. App open karo. Agar double-click association work na kare, PowerShell mein apne downloaded path ke hisaab se run karo:
 
-Click **LISTEN & RUN**, speak, and the app starts the recognized command automatically. With no API key, the installed Windows English speech recognizer supports Open Notepad, Open Calculator, Open Paint, and Stop. With a Gemini API key and explicit sharing consent, the app records one eight-second command into memory, transcribes using Gemini (supports Hindi/Hinglish depending on model), then executes approved desktop steps using its image understanding. Its microphone stops after each command; there is no always-listening background service. Use Stop, F8, or the top-left corner when needed. General desktop inputs still require review; voice does not bypass approvals.
-
-Choose **Gemini** (default: `gemini-3.8-flash`) or **OpenAI** for screen understanding; use an API key from that provider. Obtain your own Gemini key from https://aistudio.google.com/apikey, and enter it directly in the app—not in chat or source code. API billing and free-tier availability depend on your account. Gemini speech recordings and screen frames are transmitted only with consent; they are never saved to disk by the app.
-
-## What it does
-
-* Accepts typed or spoken commands directly via the Listen & Run button.
-* Opens Notepad, Calculator, or Paint locally by command, without an API key.
-* In AI mode, automatically captures the current primary display in memory, asks a vision model for the next step, runs approved actions, and re-observes the display.
-* Supports pointer movement, clicks, scrolling, Unicode text entry, basic navigation keys, and launching three built-in apps. Sensitive operations are outside its intended scope. General input actions require explicit review, rather than trusting a model’s risk classification.
-* Stops with F8, the top-left mouse-corner failsafe, the Stop button while visible, or after 12 steps. Stale target windows and changed screens during review halt execution.
-
-This is a **screen-observe-act loop**, not continuous video streaming, full-duplex voice, or a speed-equivalent implementation of Skydive.
-
-## Run on Windows 10/11
-
-1. Install Python 3.10+ from https://www.python.org/downloads/windows/ with Tcl/Tk support (included in the regular installer).
-2. Download `glidepilot.py` and run it with Python. No pip dependencies are necessary. If Python is associated with the file, double-click; otherwise open Command Prompt in its folder and run:
-
-   ```bat
-   py -3 glidepilot.py
+   ```powershell
+   & "$env:USERPROFILE\Downloads\REJA_AI.exe"
    ```
+3. **LISTEN & RUN** dabao aur command bolo. No-key voice mode installed Windows English speech recognition par depend karta hai: “Open Notepad”, “Open Calculator”, “Open Paint”. Text opening commands arbitrary installed applications ko Start Menu/registry se match kar sakti hain; no match par app error dega.
+4. Hindi, Hinglish, Bengali/Banglish aur general desktop tasks ke liye **Gemini** choose karo. Apni key [Google AI Studio](https://aistudio.google.com/apikey) se lo aur app mein enter karo, chat mein nahi. **Settings → Test connection / Refresh models** available model IDs list karta hai. Multimodal model choose karo (default: gemini-3.8-flash). Model audio/image capabilities separately verify karna zaroori hai.
+5. Sharing checkbox enable karo only if you agree to transmit voice and current screen to the chosen provider. Close sensitive windows. Click Listen & Run and speak naturally (up to 12 seconds, stops after a short silence). Cloud recordings are held in RAM. The app does not save audio or frames on disk.
+6. Try “Chrome kholo”, “YouTube kholo”, “Downloads ka latest MP4 dhundo”, “Desktop pe ek folder banao”, or “Screen par kya error aa raha hai?”. The local backend uses real Windows APIs; broader tasks require provider calls. Review exact file or input actions before approving.
+7. Optional: enable continuous voice to listen again after the assistant finishes. Click Wake Word to activate local fixed-phrase listening (Hey Reja, Hello Reja, Reja, Hey Assistant) if an English speech recognizer is available. Listening is visible and opt-in; no boot-time auto-listen.
+8. Stop at any time with **F8**, **Ctrl+Alt+Esc**, the Stop button, or the primary screen upper-left mouse corner. **Ctrl+Space** activates voice when idle. The application polls these specific combinations only; it does not record other keystrokes.
+9. API key can be explicitly saved in Windows Credential Manager through Settings. Clear removes it. Preferences and optional task status history are stored locally in SQLite; the app never writes the API key to that DB.
 
-   Or double-click `launch.cmd` if you downloaded the whole repository.
-3. Try **Open Notepad** and click **Run Command**. No API key or internet connection is needed for the three built-in launch commands.
-4. For natural-language control of arbitrary visible apps, configure an OpenAI API key, select an image-capable model available to your account (default: `gpt-6.1-terra`), and explicitly allow temporary screen frames to be sent to OpenAI. ChatGPT subscriptions do not include API usage. API billing is separate.
-5. For voice input, focus the command field and press **Win + H** to use Windows voice typing if supported, then click Run Command.
-6. During the task, do not touch the keyboard or mouse unless stopping. Review the proposed actions. Stop with **F8** or move the pointer into the upper-left corner. Do not approve a harmful or unexpected action.
+## Implemented
 
-## Privacy and safety
+- Voice-first panel, draggable floating launcher, speech transcript and visible task stage, optional Windows SAPI spoken replies, continuous sequential listening, fixed local wake phrases, text fallback.
+- Gemini audio and image requests, OpenAI vision adapter, OpenRouter / OpenAI-compatible / local Ollama image-chat adapters; provider model list and per-provider credential. Some models reject JSON/image input; the app reports that as an error, and never silently forwards a key to another provider.
+- Validated structured tool registry with installed-app discovery (Start Menu shortcuts and App Paths), window list/focus/minimize/maximize/restore, battery/RAM/storage, personal Known Folders, file list/search/latest, open document/folder, exclusive new folder/text creation, copy/rename, Recycle Bin, default browser navigation and Google/YouTube search.
+- Native primary-display capture in memory, Unicode keyboard input, mouse click/double click/move/scroll, navigation keys, explicit action review, stale-screen and foreground checks. The model can combine tools over 18 bounded steps. Guide mode does not act; Assisted reviews state-changing actions; Automatic permits selected routine native app/window/folder actions but still reviews input, file writes, sharing and consequential operations. No arbitrary model-supplied code.
+- Session follow-ups and approved local preference editor, optional metadata-only task history, copy response and save response as a new TXT. For Creator workflows ask the model to generate original title/description/keywords/hashtags. It can use the current screen when authorized; it does not auto-upload or spend generation credits.
+- Local commands and system info without AI; model-required tasks fail clearly if provider access is unavailable. Exit cancels pending action execution; network requests can take up to their timeout.
+- Portable EXE built in GitHub Actions; optional Inno Setup script when the builder has Inno Setup installed.
 
-Only the primary display is captured, and only during an AI task. Frames are stored in memory, not written to disk. Close sensitive windows before enabling screen sharing. Frames and the task text are sent over HTTPS to the selected provider. With Gemini voice, a short microphone recording is also transmitted to Gemini after consent. OpenAI requests use `store: false`, which does not guarantee zero provider retention. The app does not save the API key, upload files, run arbitrary scripts, or bind a network server. Session logs are in memory only. Do not use general AI mode on passwords, payment pages, health records, remote desktops, or sensitive account settings.
+## What is not yet production-ready
 
-Model outputs are untrusted: an allowlisted action schema, coordinate/size validation, bounded action count, visible review for clicks/typing/keys, foreground verification, stop control and stale-frame checks reduce risk, but cannot guarantee safety. Only run it on a computer you are authorized to control. It will not bypass Windows UAC or elevated/secure desktop protections. The local app commands use allowlisted Windows executables, without a shell.
+The app does **not** implement a sustained live video/audio streaming connection, true full-duplex barge-in, custom wake words, selectable microphone/speaker devices, streaming voice activity/partial transcripts, native browser DOM/Playwright, accessibility-tree/OCR hybrid, automatic screen redaction, multi-monitor coordinates, drag/drop, all keyboard shortcuts, hardware audio-volume/brightness controls, full system tray/startup, or a complete setup wizard. Voice is bounded audio capture with simple local amplitude-based silence detection with an automatic observe-and-act sequence; continuous mode re-arms after completion, not a secret always-on recorder. Use the explicit Stop controls while it is speaking or operating; voice cancellation is recognized when listening. Voice output depends on installed Windows SAPI languages. Model capability discovery lists IDs and tests access but does not promise all modalities. Ollama requires a compatible local model already running; no models are automatically downloaded.
 
-## Testing
+Browser tasks use the user's default browser and visual review, not hidden credentials or private browser files. No built-in Facebook/Instagram posting, credit purchase, or automated sign-in. File tools intentionally support only approved known personal folders and permitted file types, and refuse overwrite. Actual file read/recycle requires approval; there is no permanent-delete tool. Assistant can guide tasks not safely executable.
+
+## Safety and privacy
+
+- No screenshots/audio saved to disk by the app. Frames can contain private information: close sensitive windows before allowing provider transmission. Provider data policies apply. Gemini audio is captured for one explicitly activated command. OpenAI requests use store=false; this is not a guarantee of zero provider retention. Compatible custom endpoints are user-configured HTTPS or loopback HTTP. Do not use a provider you do not trust.
+- Every model output is validated. External screen/file content is untrusted and cannot authorize actions. State-changing input and sensitive file actions require user review. No unrestricted shell execution, password extraction, security bypass, automatic publishing or payments.
+- Local read and basic opening actions are small in scope. The agent is experimental: inspect each result and never approve unintended actions. Stale or changed screen causes the task to stop rather than blindly click.
+
+## Developer setup
+
+Python 3.11+ with included Tcl/Tk, Windows x64. No mandatory pip packages. Run setup.bat, run.bat, diagnose.bat, build.bat from the repository folder. Build uses PyInstaller to bundle Python. If `iscc` is on PATH, the optional installer script creates REJA_AI_Setup.exe. Existing `glidepilot.py` entry remains for backward-compatible development; the portable application uses main.py.
 
 ```bash
-python glidepilot.py --self-test
-python -m py_compile glidepilot.py
+python main.py --self-test
+python -m unittest discover -s tests -v
+python -m compileall main.py glidepilot.py reja
 ```
 
-The 15 portable tests cover action validation, blocked operations, local commands, safe-auto policy, PNG encoding, API payload format, and response handling. The initial 12 tests passed on Python 3.12 on Windows and Linux; the v0.1.2 workflow tests the updated version. Native screen capture, microphone capture, voice recognition, input injection, and live provider calls require interactive Windows/account testing. No API keys were used for the tests. The GitHub Actions workflow runs these tests on Windows and Linux, without network model calls.
+## Project layout
 
-Official API references:
-- https://developers.openai.com/api/docs/models/gpt-6.1-terra
-- https://developers.openai.com/api/docs/guides/images-vision
-- https://developers.openai.com/api/docs/guides/structured-outputs
+- main.py: entry point/diagnostics
+- glidepilot.py: native automation, voice capture, AI execution loop and GUI
+- reja/local.py: structured tool registry, native apps and bounded files
+- reja/providers.py: compatible provider adapters and model discovery
+- reja/settings.py: SQLite and secure Windows Credential Manager
+- reja/speech.py: cancellable local speech output
+- tests/: local and security tests
+- installer/: optional Inno Setup configuration
+- .github/workflows/: reproducible tests and Windows EXE release
+- ACCEPTANCE.md: what was tested and what still needs manual integration
 
-Gemini references:
-- https://aistudio.google.com/docs/models/gemini-3.8-flash
-- https://aistudio.google.com/docs/audio
-- https://aistudio.google.com/api-reference/generate-content
-
-MIT License. Contributions and Windows test reports welcome.
-
+MIT license. The source code contains no real API key or personal account data.

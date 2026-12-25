@@ -16,23 +16,31 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
           architecture: 'x64'
-      - run: python glidepilot.py --self-test
+      - run: python main.py --self-test
+      - run: python -m unittest discover -s tests -v
       - run: python -m pip install pyinstaller==6.22.3
-      - run: python -m PyInstaller --clean --noconfirm --onefile --name GlidePilot --console --noupx glidepilot.py
+      - run: python -m PyInstaller --clean --noconfirm --onefile --name REJA_AI --console --noupx main.py
       - name: Test packaged executable
         shell: pwsh
         run: |
-          & .\dist\GlidePilot.exe --self-test
+          & .\dist\REJA_AI.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $hash=(Get-FileHash .\dist\GlidePilot.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  GlidePilot.exe" | Set-Content -Encoding ascii .\dist\SHA256SUMS.txt
+          $hash=(Get-FileHash .\dist\REJA_AI.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  REJA_AI.exe" | Set-Content -Encoding ascii .\dist\SHA256SUMS.txt
+      - name: Native startup smoke
+        shell: pwsh
+        run: |
+          & .\dist\REJA_AI.exe --diagnose
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\REJA_AI.exe --gui-smoke-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: GlidePilot-Windows-x64
+          name: REJA-AI-Windows-x64
           path: |
-            dist/GlidePilot.exe
+            dist/REJA_AI.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
   release:
@@ -44,7 +52,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: GlidePilot-Windows-x64
+          name: REJA-AI-Windows-x64
           path: dist
       - name: Publish portable executable
         env:
@@ -52,9 +60,9 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          if gh release view v0.1.2 --repo "$REPO" >/dev/null 2>&1; then
+          if gh release view v0.2.0 --repo "$REPO" >/dev/null 2>&1; then
             echo "Release exists; not overwriting."
           else
-            gh release create v0.1.2 dist/GlidePilot.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "GlidePilot v0.1.2 — portable Windows prototype" --notes "64-bit Windows portable voice build. Python is bundled. Includes Listen & Run, local English commands, and Gemini audio and vision support. Packaged self-tests pass; interactive voice, desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
+            gh release create v0.2.0 dist/REJA_AI.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "REJA AI v0.2.0 — portable Windows prototype" --notes "64-bit Windows portable voice build. Python is bundled. Includes direct microphone commands, floating launcher, Gemini and alternative provider support, local app/file tools, and permission reviews. Packaged self-tests pass; interactive voice, desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
           fi
 
