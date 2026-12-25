@@ -1,6 +1,7 @@
 """Local preferences and Windows Credential Manager; no raw credentials in SQLite."""
 import ctypes, os, sqlite3, re, time
 from pathlib import Path
+from contextlib import contextmanager
 from ctypes import wintypes
 
 def default_dir():return Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"REJA_AI"
@@ -10,7 +11,12 @@ class Memory:
         with self.connect() as c:
             c.execute("CREATE TABLE IF NOT EXISTS preferences (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
             c.execute("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, status TEXT NOT NULL, duration REAL NOT NULL, created REAL NOT NULL)")
-    def connect(self):return sqlite3.connect(self.path)
+    @contextmanager
+    def connect(self):
+        connection=sqlite3.connect(self.path)
+        try:
+            with connection:yield connection
+        finally:connection.close()
     def set(self,name,value):
         if not re.fullmatch(r"[a-zA-Z0-9 _-]{1,40}",name) or any(x in name.lower() for x in ("password","token","key","secret","otp","bank")):raise ValueError("Credential-like preference names are not supported.")
         if not isinstance(value,str) or len(value)>500 or re.search(r"(?:sk-[a-zA-Z0-9_-]{15,}|AIza[\w-]{20,})",value):raise ValueError("Do not save credentials in preferences.")

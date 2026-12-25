@@ -2,7 +2,7 @@ name: Build Windows executable
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows-exe.yml']
+    paths: ['.github/workflows/windows-exe.yml', 'main.py', 'glidepilot.py', 'reja/**', 'tests/**']
   workflow_dispatch:
 permissions:
   contents: read
