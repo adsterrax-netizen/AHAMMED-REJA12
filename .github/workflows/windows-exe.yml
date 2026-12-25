@@ -1,0 +1,59 @@
+name: Build Windows executable
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-exe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - run: python glidepilot.py --self-test
+      - run: python -m pip install pyinstaller==6.22.3
+      - run: python -m PyInstaller --clean --noconfirm --onefile --name GlidePilot --console --noupx glidepilot.py
+      - name: Test packaged executable
+        shell: pwsh
+        run: |
+          & .\dist\GlidePilot.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash=(Get-FileHash .\dist\GlidePilot.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  GlidePilot.exe" | Set-Content -Encoding ascii .\dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlidePilot-Windows-x64
+          path: |
+            dist/GlidePilot.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GlidePilot-Windows-x64
+          path: dist
+      - name: Publish portable executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view v0.1.1 --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release exists; not overwriting."
+          else
+            gh release create v0.1.1 dist/GlidePilot.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "GlidePilot v0.1.1 — portable Windows prototype" --notes "64-bit Windows portable build. Python is bundled. Packaged self-tests pass; interactive desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
+          fi
