@@ -52,8 +52,9 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          if gh release view v0.1.1 --repo "$REPO" >/dev/null 2>&1; then
+          if gh release view v0.1.2 --repo "$REPO" >/dev/null 2>&1; then
             echo "Release exists; not overwriting."
           else
-            gh release create v0.1.1 dist/GlidePilot.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "GlidePilot v0.1.1 — portable Windows prototype" --notes "64-bit Windows portable build. Python is bundled. Packaged self-tests pass; interactive desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
+            gh release create v0.1.2 dist/GlidePilot.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "GlidePilot v0.1.2 — portable Windows prototype" --notes "64-bit Windows portable voice build. Python is bundled. Includes Listen & Run, local English commands, and Gemini audio and vision support. Packaged self-tests pass; interactive voice, desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
           fi
+
