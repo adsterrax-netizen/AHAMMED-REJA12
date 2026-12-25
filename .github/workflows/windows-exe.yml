@@ -20,8 +20,10 @@ jobs:
           architecture: 'x64'
       - run: python main.py --self-test
       - run: python -m unittest discover -s tests -v
-      - run: python -m pip install pyinstaller==6.22.3
+      - run: python -m pip install pyinstaller==6.22.3 sounddevice==0.5.6
       - run: python -m PyInstaller --clean --noconfirm --onefile --name REJA_AI --console --noupx main.py
+      - name: Test PortAudio import
+        run: python -c "import sounddevice; print(sounddevice.get_portaudio_version())"
       - name: Test packaged executable
         shell: pwsh
         run: |
@@ -60,9 +62,9 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          if gh release view v0.2.0 --repo "$REPO" >/dev/null 2>&1; then
+          if gh release view v0.2.1 --repo "$REPO" >/dev/null 2>&1; then
             echo "Release exists; not overwriting."
           else
-            gh release create v0.2.0 dist/REJA_AI.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "REJA AI v0.2.0 — portable Windows prototype" --notes "64-bit Windows portable voice build. Python is bundled. Includes direct microphone commands, floating launcher, Gemini and alternative provider support, local app/file tools, and permission reviews. Packaged self-tests pass; interactive voice, desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
+            gh release create v0.2.1 dist/REJA_AI.exe dist/SHA256SUMS.txt --repo "$REPO" --target "$SHA" --title "REJA AI v0.2.1 — portable Windows prototype" --notes "64-bit Windows portable voice build. Python is bundled. Fixes microphone capture using PortAudio, adds microphone selector, local microphone test and explicit transcription status. Packaged self-tests pass; interactive voice, desktop and live API testing remain outstanding. Unsigned executable; verify the checksum and inspect source before running. OpenAI API usage is separate."
           fi
 

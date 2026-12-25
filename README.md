@@ -1,6 +1,6 @@
 # REJA AI — Windows voice desktop assistant
 
-REJA AI is an independent open-source desktop assistant for Windows 10/11 x64, evolved from GlidePilot. It is not affiliated with OpenAI or Google, and is not a 1:1 reproduction of Skydive. The app implements a genuine command-and-observation loop with a local voice interface and validated Windows tools. This is an early **v0.2.0 preview**, not a finished production-grade system.
+REJA AI is an independent open-source desktop assistant for Windows 10/11 x64, evolved from GlidePilot. It is not affiliated with OpenAI or Google, and is not a 1:1 reproduction of Skydive. The app implements a genuine command-and-observation loop with a local voice interface and validated Windows tools. This is an early **v0.2.1 preview**, not a finished production-grade system.
 
 ## Beginner-friendly setup (Hinglish)
 
@@ -42,7 +42,7 @@ Browser tasks use the user's default browser and visual review, not hidden crede
 
 ## Developer setup
 
-Python 3.11+ with included Tcl/Tk, Windows x64. No mandatory pip packages. Run setup.bat, run.bat, diagnose.bat, build.bat from the repository folder. Build uses PyInstaller to bundle Python. If `iscc` is on PATH, the optional installer script creates REJA_AI_Setup.exe. Existing `glidepilot.py` entry remains for backward-compatible development; the portable application uses main.py.
+Python 3.11+ with included Tcl/Tk, Windows x64. Windows voice recording uses sounddevice/PortAudio (bundled in the portable EXE; source setup installs it). Run setup.bat, run.bat, diagnose.bat, build.bat from the repository folder. Build uses PyInstaller to bundle Python. If `iscc` is on PATH, the optional installer script creates REJA_AI_Setup.exe. Existing `glidepilot.py` entry remains for backward-compatible development; the portable application uses main.py.
 
 ```bash
 python main.py --self-test

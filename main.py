@@ -8,6 +8,8 @@ def diagnose():
     if os.name=="nt":
         print("Microphone devices:",ctypes.windll.winmm.waveInGetNumDevs())
         print("Speaker devices:",ctypes.windll.winmm.waveOutGetNumDevs())
+        import sounddevice as sd
+        print("PortAudio:",sd.get_portaudio_version())
         print("Windows desktop API: available")
     else: print("Native Windows automation unavailable on this OS")
 if __name__=="__main__":

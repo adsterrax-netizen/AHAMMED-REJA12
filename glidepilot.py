@@ -7,6 +7,7 @@ from reja.local import LocalTools, TOOLS, validate_tool, tool_description
 from reja.settings import Memory, save_credential, read_credential, clear_credential
 from reja.providers import DEFAULTS, compatible_base, list_models, chat_action
 from reja.speech import speak
+from reja.microphone import capture as mic_capture, devices as mic_devices, VoiceCancelled
 
 MODEL = "gpt-6.1-terra"
 GEMINI_MODEL = "gemini-3.8-flash"
@@ -261,13 +262,14 @@ try {
     finally:
         if process.poll() is None:process.kill();process.communicate()
 
-def recognize_voice(provider,api,model,allowed,stop):
+def recognize_voice(provider,api,model,allowed,stop,device=None,notify=lambda text,level:None):
     if provider=="Gemini" and api:
         if not allowed: raise ValueError("Allow voice/audio sharing with Gemini first.")
-        audio=record_wav(stop)
+        try:audio=mic_capture(stop,notify,device=device)
+        except VoiceCancelled:raise Stopped()
         if stop.is_set():raise Stopped()
         prompt="Listen to this one spoken command. Transcribe the user's instruction in its original language, preserving quoted literal text. For an unambiguous request to open Notepad, Calculator or Paint, use exactly Open Notepad, Open Calculator or Open Paint. For silence, background audio, unclear speech or non-command conversation, return an empty command. Return exactly one JSON object with the sole field command (string). Never invent an instruction."
-        return interpret_voice_response(gemini_request(api,model,gemini_payload(prompt,audio,"audio/wav")))
+        result=interpret_voice_response(gemini_request(api,model,gemini_payload(prompt,audio,"audio/wav")));notify("TRANSCRIPT RECEIVED · preparing command",0);return result
     return windows_voice(stop)
 
 
@@ -399,7 +401,7 @@ def run_gui(smoke=False):
     try:mem=Memory()
     except Exception:mem=None
     prefs=mem.preferences() if mem else {}
-    root=tk.Tk();root.title("REJA AI • Voice Desktop Assistant");root.geometry("820x730");root.minsize(680,610);root.configure(bg="#080B12")
+    root=tk.Tk();root.title("REJA AI • Voice Desktop Assistant");root.geometry("860x740");root.minsize(680,610);root.configure(bg="#080B12")
     sty=ttk.Style(root);sty.theme_use("clam")
     sty.configure("TFrame",background="#080B12");sty.configure("TLabel",background="#080B12",foreground="#F4F7FF",font=("Segoe UI",10))
     sty.configure("TCheckbutton",background="#080B12",foreground="#F4F7FF")
@@ -409,7 +411,7 @@ def run_gui(smoke=False):
     panel=ttk.Frame(root,padding=20);panel.pack(fill="both",expand=True)
     header=ttk.Frame(panel);header.pack(fill="x")
     ttk.Label(header,text="REJA AI",foreground="#00D9FF",font=("Segoe UI",28,"bold")).pack(side="left")
-    ttk.Label(header,text="VOICE DESKTOP  •  v0.2",foreground="#98A5BB").pack(side="right")
+    ttk.Label(header,text="VOICE DESKTOP  •  v0.2.1",foreground="#98A5BB").pack(side="right")
     ttk.Label(panel,text="Boliye. REJA AI listens, observes, plans, acts and verifies.",foreground="#98A5BB",font=("Segoe UI",11)).pack(anchor="w",pady=(0,10))
     goal=tk.Text(panel,height=3,font=("Segoe UI",12),wrap="word",bg="#101522",fg="#F4F7FF",insertbackground="#00D9FF",relief="flat");goal.pack(fill="x",pady=(2,8));goal.insert("1.0","Open Notepad")
     row=ttk.Frame(panel);row.pack(fill="x")
@@ -434,6 +436,11 @@ def run_gui(smoke=False):
     consent=tk.BooleanVar(value=False)
     consent_btn=ttk.Checkbutton(panel,text="I permit this provider to receive my recorded voice and current screen during tasks",variable=consent);consent_btn.pack(anchor="w")
     ttk.Label(panel,text="Close sensitive windows first. API quotas and billing depend on your provider.",foreground="#98A5BB",wraplength=720).pack(anchor="w")
+    microw=ttk.Frame(panel);microw.pack(fill="x",pady=(4,0))
+    ttk.Label(microw,text="Microphone").pack(side="left")
+    microphones={"Default input":None}
+    mic_choice=ttk.Combobox(microw,values=list(microphones),state="readonly",width=38);mic_choice.set("Default input");mic_choice.pack(side="left",padx=(5,8),fill="x",expand=True)
+    meter=ttk.Progressbar(microw,maximum=100,length=100);meter.pack(side="right")
     status=tk.StringVar(value="READY  •  F8 or Ctrl+Alt+Esc to stop")
     ttk.Label(panel,textvariable=status,foreground="#00D9FF",font=("Segoe UI",11,"bold"),wraplength=720).pack(anchor="w",pady=8)
     buttons=ttk.Frame(panel);buttons.pack(fill="x")
@@ -445,7 +452,8 @@ def run_gui(smoke=False):
         log.configure(state="normal");log.insert("end",str(msg)+"\n");log.see("end");log.configure(state="disabled")
     def lock_settings(locked):
         provider.configure(state="disabled" if locked else "readonly");mode_box.configure(state="disabled" if locked else "readonly")
-        for w in (key,model,consent_btn,cont_btn,speech_btn,settings_btn,voice_btn,start_btn,screen_btn,wake_btn):w.configure(state="disabled" if locked else "normal")
+        mic_choice.configure(state="disabled" if locked else "readonly")
+        for w in (key,model,consent_btn,cont_btn,speech_btn,settings_btn,voice_btn,start_btn,screen_btn,wake_btn,mic_test_btn,refresh_mic_btn):w.configure(state="disabled" if locked else "normal")
     def halt():
         nonlocal wake_mode
         wake_mode=False;continuous.set(False);stop.set();status.set("STOPPING • release control");add("Stop requested; no further desktop actions will execute.")
@@ -535,7 +543,7 @@ def run_gui(smoke=False):
     def listen(wake=False):
         nonlocal listening,wake_mode
         if running or listening or speaking:return
-        service=provider.get();api=key.get().strip();mod=model.get().strip();allowed=consent.get()
+        service=provider.get();api=key.get().strip();mod=model.get().strip();allowed=consent.get();device=microphones.get(mic_choice.get())
         if not wake and service=="Gemini" and api and not allowed:
             messagebox.showerror("Microphone permission","Allow audio and screen sharing with Gemini first.");return
         stop.clear();listening=True;wake_mode=wake;lock_settings(True);root.deiconify()
@@ -548,12 +556,26 @@ def run_gui(smoke=False):
                         try:task=windows_voice(stop,True);break
                         except ValueError:continue
                     else:raise Stopped()
-                else:task=recognize_voice(service,api,mod,allowed,stop)
+                else:task=recognize_voice(service,api,mod,allowed,stop,device=device,notify=lambda text,level:q.put(("mic_status",(text,level))))
                 if stop.is_set():raise Stopped()
                 q.put(("wake" if wake else "heard",task))
             except Stopped:q.put(("voice_error","Listening stopped."))
             except Exception as e:q.put(("voice_error",str(e)))
         threading.Thread(target=voice_worker,daemon=True).start()
+    def refresh_mic():
+        def job():
+            try:q.put(("mic_devices",mic_devices()))
+            except Exception as e:q.put(("mic_devices_error",str(e)))
+        threading.Thread(target=job,daemon=True).start()
+    def mic_test():
+        nonlocal listening
+        if running or listening or speaking:return
+        device=microphones.get(mic_choice.get());stop.clear();listening=True;lock_settings(True);status.set("MIC TEST • speak now; no audio is uploaded.")
+        def job():
+            try:result=mic_capture(stop,lambda text,level:q.put(("mic_status",(text,level))),device=device,test_only=True);q.put(("mic_test_done",result))
+            except VoiceCancelled:q.put(("mic_test_done","Mic test cancelled."))
+            except Exception as e:q.put(("mic_test_done",str(e)))
+        threading.Thread(target=job,daemon=True).start()
     def resume_continuous():
         if continuous.get() and not stop.is_set() and not closing:root.after(500,listen)
     def pump():
@@ -566,9 +588,16 @@ def run_gui(smoke=False):
         try:
             while True:
                 kind,data=q.get_nowait()
-                if kind=="log":add(data);status.set(str(data)[:100])
+                if kind=="mic_status":status.set(data[0]);meter["value"]=data[1]
+                elif kind=="mic_devices":
+                    previous=mic_choice.get();microphones.clear();microphones["Default input"]=None
+                    for i,name in data:microphones[f"{i}: {name}"]=i
+                    mic_choice.configure(values=list(microphones));mic_choice.set(previous if previous in microphones else "Default input")
+                elif kind=="mic_devices_error":add("Microphone enumeration: "+data[:220])
+                elif kind=="mic_test_done":listening=False;lock_settings(False);status.set(data);add(data);meter["value"]=0
+                elif kind=="log":add(data);status.set(str(data)[:100])
                 elif kind in {"heard","voice_error","wake"}:
-                    listening=False;lock_settings(False);orb_status.set("Ready")
+                    listening=False;lock_settings(False);meter["value"]=0;orb_status.set("Ready")
                     if kind=="voice_error":status.set(data);add(data);wake_mode=False;continuous.set(False)
                     elif not stop.is_set():
                         if data.strip().lower() in {"stop","cancel","रुको","बंद करो","bas","ruk jao","thamo"}:halt();status.set("Stopped safely.")
@@ -696,7 +725,10 @@ def run_gui(smoke=False):
     canvas.bind("<ButtonPress-1>",press);canvas.bind("<B1-Motion>",drag);canvas.bind("<ButtonRelease-1>",release)
     menu=tk.Menu(orb,tearoff=0);menu.add_command(label="Show REJA AI",command=lambda:(root.deiconify(),root.lift()));menu.add_command(label="Stop",command=halt);menu.add_command(label="Exit",command=close)
     canvas.bind("<Button-3>",lambda e:menu.tk_popup(e.x_root,e.y_root))
+    mic_test_btn=ttk.Button(utility,text="MIC TEST",command=mic_test);mic_test_btn.pack(side="left",padx=4)
+    refresh_mic_btn=ttk.Button(microw,text="Refresh",command=refresh_mic);refresh_mic_btn.pack(side="left",padx=3)
     root.protocol("WM_DELETE_WINDOW",close);root.after(100,pump)
+    if not smoke:root.after(250,refresh_mic)
     if smoke:root.after(1000,close)
     root.mainloop()
 
